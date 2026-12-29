@@ -1,5 +1,5 @@
 import json
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from fastmcp import FastMCP
 
@@ -16,6 +16,15 @@ def _json_ok(data: Dict[str, Any] | None = None) -> str:
 def _json_err(code: str, message: str, data: Dict[str, Any] | None = None) -> str:
     payload = {"ok": False, "error": {"code": code, "message": message, "data": data or {}}}
     return json.dumps(payload, indent=2, sort_keys=True)
+
+
+def _rate_limit(tool_name: str) -> Optional[str]:
+    # Shim to use the global rate limiter
+    try:
+        global_container.rate_limiter.check(key=f"tool:{tool_name}", limit=120, window_seconds=60)
+        return None
+    except Exception as e:
+        return _json_err("rate_limited", str(e))
 
 
 SIGNALS = ("bullish", "bearish", "neutral")
@@ -47,6 +56,9 @@ def run_backtest_simulation(strategy_code: str, symbol: str, timeframe: str = '1
     imports such as os are refused. A strategy that fails to compile or raises returns ok:false
     with code backtest_error.
     """
+    limited = _rate_limit("run_backtest_simulation")
+    if limited:
+        return limited
     try:
         result = global_container.backtest_engine.run(strategy_code, symbol, timeframe)
     except Exception as e:
@@ -71,6 +83,9 @@ def run_synthetic_stress_test(strategy_code: str, config_json: str = "{}") -> st
     Run a synthetic black-swan stress test on a strategy.
     Deterministic simulator that injects various market regimes and crashes.
     """
+    limited = _rate_limit("run_synthetic_stress_test")
+    if limited:
+        return limited
     try:
         config = json.loads(config_json)
         result = _run_stress(strategy_code=strategy_code, config=config)
