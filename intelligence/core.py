@@ -92,7 +92,7 @@ def get_market_news(symbol: str = "") -> str:
         note = data.get("Information") or data.get("Note") or data.get("Error Message") or "no feed in the response"
         return Unavailable(f"Error: Alpha Vantage returned no news: {note}")
     except Exception as e:
-        return Unavailable(f"Error fetching news: {str(e)}")
+        return Unavailable(f"Error fetching news: {type(e).__name__}")
 
 def fetch_rss_news(symbol: str = "") -> str:
     """
